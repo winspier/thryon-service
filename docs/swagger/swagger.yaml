@@ -1,0 +1,574 @@
+openapi: 3.0.3
+info:
+  title: Thryon API
+  version: 1.0.2
+  description: API для аутентификации, управления пользователями и сайтами (с поддержкой JWT)
+
+servers:
+  - url: /api/v1
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Логин пользователя
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginPayload'
+      responses:
+        '200':
+          description: Успешный вход
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Неверные email или пароль
+        '403':
+          description: Аккаунт неактивен
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Регистрация нового пользователя
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginPayload'
+      responses:
+        '200':
+          description: Успешная регистрация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Пользователь уже существует
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Сброс пароля
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Ссылка отправлена
+        '404':
+          description: Email не найден
+
+  /sites:
+    get:
+      tags: [Sites]
+      summary: Получить список сайтов текущего пользователя
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Список сайтов
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  count:
+                    type: integer
+                  filter:
+                    type: string
+                  sites:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Site'
+        '401':
+          description: Неавторизован
+
+    post:
+      tags: [Sites]
+      summary: Создать новый сайт
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteCreatePayload'
+      responses:
+        '201':
+          description: Сайт создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Site'
+        '401':
+          description: Неавторизован
+
+  /sites/{id}:
+    get:
+      tags: [Sites]
+      summary: Получить сайт по id (только если принадлежит текущему пользователю)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Найденный сайт
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Site'
+        '404':
+          description: Сайт не найден или не принадлежит пользователю
+        '401':
+          description: Неавторизован
+
+    put:
+      tags: [Sites]
+      summary: Обновить сайт
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SiteCreatePayload'
+      responses:
+        '200':
+          description: Обновлённый сайт
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Site'
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет доступа к этому сайту
+
+    delete:
+      tags: [Sites]
+      summary: Удалить сайт
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Удалено
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет доступа
+
+  /sites/{id}/history:
+    get:
+      tags: [Sites]
+      summary: История проверок сайта
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+      responses:
+        '200':
+          description: История проверок
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteHistoryResponse'
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет доступа к этому сайту
+
+  /sites/{id}/summary:
+    get:
+      tags: [ Sites ]
+      summary: Сводка по сайту
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Сводка
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteMonitoringSummary'
+        '401':
+          description: Неавторизован
+        '403':
+          description: Нет доступа к этому сайту
+
+
+  /sites/{id}/check:
+    post:
+      tags: [Sites]
+      summary: Выполнить ручную проверку сайта
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Site ID
+      responses:
+        '200':
+          description: Результат проверки
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  site_id:
+                    type: integer
+                  status:
+                    type: string
+                  http_status:
+                    type: integer
+                  response_time_ms:
+                    type: integer
+                  error_message:
+                    type: string
+                  created_at:
+                    type: string
+        '404':
+          description: Сайт не найден или не принадлежит пользователю
+
+  /users:
+    get:
+      tags: [Users]
+      summary: Получить всех пользователей (только для админов)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Список пользователей
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '403':
+          description: Доступ запрещён
+
+    post:
+      tags: [Users]
+      summary: Создать пользователя (только админ)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/User'
+      responses:
+        '200':
+          description: Созданный пользователь
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '403':
+          description: Доступ запрещён
+
+  /users/{id}:
+    patch:
+      tags: [Users]
+      summary: Обновить пользователя (только админ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/User'
+      responses:
+        '200':
+          description: Обновлённый пользователь
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '403':
+          description: Доступ запрещён
+
+    delete:
+      tags: [Users]
+      summary: Удалить пользователя (только админ)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Удалён
+        '403':
+          description: Доступ запрещён
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    LoginPayload:
+      type: object
+      required: [ email, password ]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+
+    JwtPayload:
+      type: object
+      description: >
+        Пример содержимого JWT (payload):
+        {
+          "sub": 1,
+          "email": "test@mail.com",
+          "roles": ["User"],
+          "exp": 1736200000
+        }
+      properties:
+        sub:
+          type: integer
+        email:
+          type: string
+          format: email
+        roles:
+          type: array
+          items:
+            type: string
+        exp:
+          type: integer
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        is_active:
+          type: boolean
+        roles:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Site:
+      type: object
+      properties:
+        id:
+          type: integer
+        owner_id:
+          type: integer
+        url:
+          type: string
+        name:
+          type: string
+        check_interval_seconds:
+          type: integer
+        is_active:
+          type: boolean
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    SiteCreatePayload:
+      type: object
+      required: [ url, name, check_interval_seconds ]
+      properties:
+        url:
+          type: string
+        name:
+          type: string
+        check_interval_seconds:
+          type: integer
+        is_active:
+          type: boolean
+        description:
+          type: string
+
+    CheckResult:
+      type: object
+      properties:
+        id:
+          type: integer
+        site_id:
+          type: integer
+        status:
+          type: string
+          enum: [ Success, NetworkError, HttpError ]
+        http_status:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        response_time_ms:
+          type: integer
+        details:
+          type: string
+        error_message:
+          type: string
+
+    SiteMonitoringSummary:
+      type: object
+      required:
+        - site_id
+        - site_url
+        - site_name
+        - is_active
+        - total_checks
+        - successful_checks
+        - failed_checks
+        - success_rate
+        - average_response_time_ms
+        - min_response_time_ms
+        - max_response_time_ms
+      properties:
+        site_id:
+          type: integer
+        site_url:
+          type: string
+        site_name:
+          type: string
+        is_active:
+          type: boolean
+        last_check:
+          allOf:
+            - $ref: '#/components/schemas/CheckResult'
+          nullable: true
+        last_successful_check:
+          allOf:
+            - $ref: '#/components/schemas/CheckResult'
+          nullable: true
+        total_checks:
+          type: integer
+        successful_checks:
+          type: integer
+        failed_checks:
+          type: integer
+        success_rate:
+          type: number
+          format: double
+        average_response_time_ms:
+          type: integer
+        min_response_time_ms:
+          type: integer
+        max_response_time_ms:
+          type: integer
+
+    SiteHistoryResponse:
+      type: object
+      properties:
+        site_id:
+          type: integer
+        count:
+          type: integer
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckResult'

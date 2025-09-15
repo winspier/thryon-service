@@ -1,0 +1,2 @@
+logger-level: info
+logger-file-path: '@stdout'

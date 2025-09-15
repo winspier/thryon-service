@@ -1,0 +1,9 @@
+[submodule "external/userver"]
+	path = external/userver
+	url = https://github.com/userver-framework/userver.git
+[submodule "external/Bcrypt.cpp"]
+	path = external/Bcrypt.cpp
+	url = https://github.com/hilch/Bcrypt.cpp
+[submodule "external/jwt-cpp"]
+	path = external/jwt-cpp
+	url = https://github.com/Thalhammer/jwt-cpp

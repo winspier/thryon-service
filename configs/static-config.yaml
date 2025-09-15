@@ -1,0 +1,266 @@
+components_manager:
+  task_processors:
+    main-task-processor:
+      worker_threads: 4
+    fs-task-processor:
+      worker_threads: 2
+    monitoring-task-processor:
+      thread_name: 1
+      worker_threads: 2
+  default_task_processor: main-task-processor
+
+  components:
+    cors-middleware:
+      load-enabled: true
+
+    cors-pipeline-builder:
+      load-enabled: true
+    server:
+      listener:
+        port: 8080
+        address: 0.0.0.0
+        task_processor: main-task-processor
+      max_response_size_in_flight: 65536
+      middleware-pipeline-builder: cors-pipeline-builder
+
+    get-sites:
+      path: /api/v1/sites
+      method: GET,OPTIONS
+      task_processor: main-task-processor
+
+    get-site:
+      path: /api/v1/sites/{id}
+      method: GET,OPTIONS
+      task_processor: main-task-processor
+
+    create-site:
+      path: /api/v1/sites
+      method: POST
+      task_processor: main-task-processor
+
+    update-site:
+      path: /api/v1/sites/{id}
+      method: PUT
+      task_processor: main-task-processor
+
+    delete-site:
+      path: /api/v1/sites/{id}
+      method: DELETE
+      task_processor: main-task-processor
+
+    health-check:
+      path: /health
+      method: GET,OPTIONS
+      task_processor: main-task-processor
+
+    trigger-info:
+      path: /api/v1/triggers
+      method: GET,OPTIONS
+      task_processor: main-task-processor
+
+    get-site-history:
+      path: /api/v1/sites/{id}/history
+      method: GET,OPTIONS
+      task_processor: main-task-processor
+
+    get-site-summary:
+      path: /api/v1/sites/{id}/summary
+      method: GET,OPTIONS
+      task_processor: main-task-processor
+
+    manual-site-check:
+      path: /api/v1/sites/{id}/check
+      method: POST,OPTIONS
+      task_processor: main-task-processor
+
+
+    create-user:
+      path: /api/v1/users
+      method: POST,OPTIONS
+      task_processor: main-task-processor
+
+    update-user:
+      path: /api/v1/users/{id}
+      method: PATCH
+      task_processor: main-task-processor
+
+    delete-user:
+      path: /api/v1/users/{id}
+      method: DELETE,OPTIONS
+      task_processor: main-task-processor
+
+    list-users:
+      path: /api/v1/users
+      method: GET
+      task_processor: main-task-processor
+
+    get-user:
+      path: /api/v1/users/{id}
+      method: GET
+      task_processor: main-task-processor
+
+    test-email:
+      path: /api/v1/test-email
+      method: GET
+      task_processor: main-task-processor
+
+    forgot-password:
+      path: /api/v1/auth/forgot-password
+      method: POST,OPTIONS
+      task_processor: main-task-processor
+
+    reset-password:
+      path: /api/v1/auth/reset-password
+      method: POST,OPTIONS
+      task_processor: main-task-processor
+
+    check-reset-token:
+      path: /api/v1/auth/reset-password/check
+      method: GET,OPTIONS
+      task_processor: main-task-processor
+
+    generate-telegram-bind-token:
+      path: /api/v1/auth/telegram/generate-bind-token
+      method: POST,OPTIONS
+      task_processor: main-task-processor
+
+    bind-telegram:
+      path: /api/v1/auth/telegram/bind
+      method: POST,OPTIONS
+      task_processor: main-task-processor
+
+    login:
+      path: /api/v1/auth/login
+      method: POST,OPTIONS
+      task_processor: main-task-processor
+
+    register:
+      path: /api/v1/auth/register
+      method: POST,OPTIONS
+      task_processor: main-task-processor
+
+    jwt-config:
+      secret: "super-secret-key"
+      issuer: "thryon"
+      expiration_seconds: 3600
+      frontend_url: https://thryon-web-evpo.vercel.app
+
+    fs-cache-swagger:
+      dir: /app/docs/swagger
+      update-period: 10s
+
+    swagger-handler:
+      fs-cache-component: fs-cache-swagger
+      path: /doc/*
+      method: GET,OPTIONS
+
+
+    postgres-db:
+      dbalias: site-repository-db
+      blocking_task_processor: fs-task-processor
+      dns_resolver: async
+      sync-start: true
+      connlimit_mode: manual
+
+    rabbitmq-client:
+      secdist_alias: my-rabbit-alias
+      min_pool_size: 2
+      max_pool_size: 10
+      max_in_flight_requests: 20
+      use_secure_connection: false
+
+    site-monitor:
+      load-enabled: true
+      check_interval: 5
+      max_concurrent_checks: 10
+      enable_notifications: true
+
+    site-repository:
+      load-enabled: true
+      sites_table_name: sites
+      checks_table_name: checks
+
+    reset-token-repository:
+      load-enabled: true
+
+    user-repository:
+      load-enabled: true
+
+    email-sender:
+      load-enabled: true
+
+    rabbitmq-notifier:
+      load-enabled: true
+      exchange: "notifications"
+      routing_key: "notify"
+      rabbitmq-client: "rabbitmq-client"
+
+    http-client:
+      load-enabled: true
+
+    http-client-component:
+      load-enabled: true
+
+    dns-client:
+      load-enabled: true
+
+    default-secdist-provider:
+      config: /app/configs/secdist.json
+      missing-ok: false
+      environment-secrets-key: SECDIST_CONFIG
+
+    trigger-service:
+      load-enabled: true
+    logging:
+      fs-task-processor: fs-task-processor
+      loggers:
+        default:
+          file_path: "@stdout"
+          level: error
+          overflow_behavior: discard
+          format: "tskv"
+
+        server:
+          file_path: "@stdout"
+          level: debug
+          overflow_behavior: discard
+          format: "tskv"
+
+        http-handler:
+          file_path: "@stdout"
+          level: debug
+          overflow_behavior: discard
+          format: "tskv"
+
+        site_monitor:
+          file_path: "@stdout"
+          level: error
+          overflow_behavior: discard
+          format: "tskv"
+        site_repository:
+          file_path: "@stdout"
+          level: error
+          overflow_behavior: discard
+          format: "tskv"
+        notifier:
+          file_path: "@stdout"
+          level: error
+          overflow_behavior: discard
+          format: "tskv"
+        rabbitmq-notifier:
+          file_path: "@stdout"
+          level: error
+          overflow_behavior: discard
+          format: "tskv"
+
+    testsuite-support:
+      load-enabled: ${BUILD_WITH_TESTS}
+
+    tests-control:
+      load-enabled: ${BUILD_WITH_TESTS}
+      path: /tests/{action}
+      method: GET,POST,PUT,DELETE
+
+    dynamic-config:
+      load-enabled: true
+      updates-enabled: false
